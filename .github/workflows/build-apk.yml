@@ -142,7 +142,7 @@ jobs:
           +        LOGI("[DBG] wheelie: latch now %d", int(g_wheelie_on));
           +    }
           +    g_wheelie_btn_prev = wheelie_btn;
-          +    constexpr float kWheelieLevel = 0.80f;  // 0..1, tune on device (0.55 was too weak to lift the front wheel)
+          +    constexpr float kWheelieLevel = 0.60f;  // 0..1, tune on device (0.55 was too weak to lift the front wheel)
           +    if (g_wheelie_on && is_bike && std::fabs(g_stick_y) < 0.06f) {
           +        pad.ly = int16_t(std::lround(-kWheelieLevel * 32767.0f));  // stick down = wheelie (same sign as steer code)
           +        used = true;

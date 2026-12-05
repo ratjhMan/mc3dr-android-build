@@ -130,7 +130,7 @@ jobs:
                    if (i == kIdxMap) continue;  // Handled by tap (mini-map) vs hold (Xbox Back -> full map)
                    if (kButtons[i].action == game::GameAction::Gas) gas_held = true;
                    if (p == kSteerLeft) {
-          @@ -2930,9 +2947,31 @@
+          @@ -2930,9 +2947,33 @@
                    pad.ly = int16_t(std::lround(std::clamp(-g_stick_y, -1.0f, 1.0f) * 32767.0f));
                    used = true;
                }
@@ -160,11 +160,13 @@ jobs:
           +    // kBikeAutoWeightOnSteer is enabled to restore the old behaviour.
           +    constexpr bool kBikeAutoWeightOnSteer = false;
           +    const bool steer_wt = kBikeAutoWeightOnSteer && (steer != 0 || std::fabs(steer_f) >= 0.03f);
-          +    if (is_bike && (steer_wt || (analog && std::fabs(g_stick_y) >= 0.08f))) {
+          +    // Analog wheelie in the original controls = stick down + Weight Transfer (B) held together.
+          +    // The Wheelie latch must hold B too, otherwise the game drops the front wheel as soon as the stick is released.
+          +    if (is_bike && (steer_wt || (analog && std::fabs(g_stick_y) >= 0.08f) || g_wheelie_on)) {
                    ApplyRemappedAction(pad, game::GameAction::WeightTransfer, 0, kAnalogB);
                }
            
-          @@ -3092,7 +3131,9 @@
+          @@ -3092,7 +3133,9 @@
                    const float bh = y1 - y0;
            
                    const bool hidden = g_layout[i].hidden;
@@ -175,7 +177,7 @@ jobs:
                    const bool stick_active = !editing && i == kIdxSteerStick &&
                                              (std::fabs(g_stick_raw_x) > 0.01f || std::fabs(g_stick_raw_y) > 0.01f);
                    const bool pressed_vis = on || stick_active;
-          @@ -3211,6 +3252,11 @@
+          @@ -3211,6 +3254,11 @@
                                tr = 0.784f;
                                tg = 0.941f;
                                tb = 0.533f;

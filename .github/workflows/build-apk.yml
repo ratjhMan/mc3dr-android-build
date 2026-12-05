@@ -1,4 +1,3 @@
-
 name: Build Android APK (NDK r28b)
 
 on:
@@ -20,30 +19,36 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-
-      - name: Install Android SDK 34, Build-Tools & CMake
+      - name: Install Android SDK, Platform Tools, API 34 & CMake
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          mkdir -p "$SDK_ROOT"
-          yes | sdkmanager --sdk_root="$SDK_ROOT" \
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fL -o /tmp/cmdlinetools.zip "https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip"
+          unzip -q /tmp/cmdlinetools.zip -d /tmp/cmdlinetools-extract
+          mv /tmp/cmdlinetools-extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+          rm -rf /tmp/cmdlinetools.zip /tmp/cmdlinetools-extract
+
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses > /dev/null
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
-            "cmake;3.31.6" || true
+            "cmake;3.31.6"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install NDK r28b (28.2.13676358)
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDK_ROOT="$HOME/android-sdk"
           curl -fL -o /tmp/ndk-r28b.zip "https://dl.google.com/android/repository/android-ndk-r28b-linux.zip"
           unzip -q /tmp/ndk-r28b.zip -d /tmp/ndk-extract
           mkdir -p "$SDK_ROOT/ndk"
           rm -rf "$SDK_ROOT/ndk/28.2.13676358"
           mv /tmp/ndk-extract/android-ndk-r28b "$SDK_ROOT/ndk/28.2.13676358"
           rm -rf /tmp/ndk-r28b.zip /tmp/ndk-extract
+
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 

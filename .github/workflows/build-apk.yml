@@ -67,3 +67,8 @@ jobs:
         with:
           name: mc3dr-apk
           path: src/**/build/outputs/apk/**/*.apk
+      - name: Apply wheelie button patch
+        run: |
+          cd src
+          patch -p0 --dry-run < ../fix-tombol-wheelie.patch
+          patch -p0 < ../fix-tombol-wheelie.patch

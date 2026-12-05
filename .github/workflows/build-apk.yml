@@ -19,9 +19,9 @@ jobs:
 
       - name: Apply wheelie button patch
         run: |
-          cd src
-          patch -p0 --dry-run < ../fix-tombol-wheelie.patch
-          patch -p0 < ../fix-tombol-wheelie.patch
+          ls -la "$GITHUB_WORKSPACE/fix-tombol-wheelie.patch"
+          patch -d src -p0 --dry-run < "$GITHUB_WORKSPACE/fix-tombol-wheelie.patch"
+          patch -d src -p0 < "$GITHUB_WORKSPACE/fix-tombol-wheelie.patch"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

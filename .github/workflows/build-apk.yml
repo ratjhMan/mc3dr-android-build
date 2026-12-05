@@ -17,6 +17,12 @@ jobs:
         run: |
           git clone --recursive https://github.com/mininxd/MC3D-Remix-Android.git src
 
+      - name: Apply wheelie button patch
+        run: |
+          cd src
+          patch -p0 --dry-run < ../fix-tombol-wheelie.patch
+          patch -p0 < ../fix-tombol-wheelie.patch
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -67,8 +73,3 @@ jobs:
         with:
           name: mc3dr-apk
           path: src/**/build/outputs/apk/**/*.apk
-      - name: Apply wheelie button patch
-        run: |
-          cd src
-          patch -p0 --dry-run < ../fix-tombol-wheelie.patch
-          patch -p0 < ../fix-tombol-wheelie.patch

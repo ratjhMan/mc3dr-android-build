@@ -130,7 +130,7 @@ jobs:
                    if (i == kIdxMap) continue;  // Handled by tap (mini-map) vs hold (Xbox Back -> full map)
                    if (kButtons[i].action == game::GameAction::Gas) gas_held = true;
                    if (p == kSteerLeft) {
-          @@ -2930,9 +2947,26 @@
+          @@ -2930,9 +2947,31 @@
                    pad.ly = int16_t(std::lround(std::clamp(-g_stick_y, -1.0f, 1.0f) * 32767.0f));
                    used = true;
                }
@@ -142,10 +142,15 @@ jobs:
           +        LOGI("[DBG] wheelie: latch now %d", int(g_wheelie_on));
           +    }
           +    g_wheelie_btn_prev = wheelie_btn;
-          +    constexpr float kWheelieLevel = 0.55f;  // 0..1, tune on device
+          +    constexpr float kWheelieLevel = 0.80f;  // 0..1, tune on device (0.55 was too weak to lift the front wheel)
           +    if (g_wheelie_on && is_bike && std::fabs(g_stick_y) < 0.06f) {
           +        pad.ly = int16_t(std::lround(-kWheelieLevel * 32767.0f));  // stick down = wheelie (same sign as steer code)
           +        used = true;
+          +        static uint64_t wheelie_log_next = 0;
+          +        if (now >= wheelie_log_next) {
+          +            LOGI("[DBG] wheelie: applying ly=%d (level %.2f)", int(pad.ly), double(kWheelieLevel));
+          +            wheelie_log_next = now + 1000;
+          +        }
           +    }
            
           -    // Motorcycles ALWAYS combine Weight Transfer when turning left/right (Arrow OR Analog) or wheelie/tucking!
@@ -159,7 +164,7 @@ jobs:
                    ApplyRemappedAction(pad, game::GameAction::WeightTransfer, 0, kAnalogB);
                }
            
-          @@ -3092,7 +3126,9 @@
+          @@ -3092,7 +3131,9 @@
                    const float bh = y1 - y0;
            
                    const bool hidden = g_layout[i].hidden;
@@ -170,6 +175,18 @@ jobs:
                    const bool stick_active = !editing && i == kIdxSteerStick &&
                                              (std::fabs(g_stick_raw_x) > 0.01f || std::fabs(g_stick_raw_y) > 0.01f);
                    const bool pressed_vis = on || stick_active;
+          @@ -3211,6 +3252,11 @@
+                               tr = 0.784f;
+                               tg = 0.941f;
+                               tb = 0.533f;
+          +                    ta = std::min(1.0f, eff_vis + 0.30f);
+          +                } else if (wheelie_lit) {
+          +                    tr = 0.784f;
+          +                    tg = 0.941f;
+          +                    tb = 0.533f;
+                               ta = std::min(1.0f, eff_vis + 0.30f);
+                           }
+                           out.push_back(Quad{qx0, qy0, qx1, qy1, uv.u0, uv.v0, uv.u1, uv.v1,
           --- /dev/null
           +++ app/src/main/assets/skins/mc3dr/outline/wheelie.svg
           @@ -0,0 +1,13 @@

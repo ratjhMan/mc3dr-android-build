@@ -142,7 +142,7 @@ jobs:
           +        LOGI("[DBG] wheelie: latch now %d", int(g_wheelie_on));
           +    }
           +    g_wheelie_btn_prev = wheelie_btn;
-          +    constexpr float kWheelieLevel = 0.60f;  // 0..1, tune on device (0.55 was too weak to lift the front wheel)
+          +    constexpr float kWheelieLevel = 0.60f;  // 0..1, tune on device (0.80 lifted too high; 0.55 without B was too weak)
           +    if (g_wheelie_on && is_bike && std::fabs(g_stick_y) < 0.06f) {
           +        pad.ly = int16_t(std::lround(-kWheelieLevel * 32767.0f));  // stick down = wheelie (same sign as steer code)
           +        used = true;
@@ -193,101 +193,4 @@ jobs:
           +++ app/src/main/assets/skins/mc3dr/outline/wheelie.svg
           @@ -0,0 +1,13 @@
           +<?xml version="1.0" encoding="UTF-8"?>
-          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Outline)">
-          +  <g id="btn-wheelie" transform="scale(4)">
-          +    <circle cx="64" cy="64" r="52" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
-          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
-          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
-          +    <circle cx="88" cy="88" r="2.6" fill="#FFFFFF"/>
-          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
-          +    <circle cx="44" cy="66" r="2.2" fill="#FFFFFF"/>
-          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          +  </g>
-          +</svg>
-          --- /dev/null
-          +++ app/src/main/assets/skins/mc3dr/filled-white/wheelie.svg
-          @@ -0,0 +1,13 @@
-          +<?xml version="1.0" encoding="UTF-8"?>
-          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Filled White)">
-          +  <g id="btn-wheelie" transform="scale(4)">
-          +    <circle cx="64" cy="64" r="52" fill="#FFFFFF"/>
-          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#000000" stroke-width="3.4" stroke-linecap="round"/>
-          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#000000" stroke-width="3.4"/>
-          +    <circle cx="88" cy="88" r="2.6" fill="#000000"/>
-          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#000000" stroke-width="3.4"/>
-          +    <circle cx="44" cy="66" r="2.2" fill="#000000"/>
-          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#000000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#000000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-          +  </g>
-          +</svg>
-          --- /dev/null
-          +++ app/src/main/assets/skins/mc3dr/filled-dark/wheelie.svg
-          @@ -0,0 +1,13 @@
-          +<?xml version="1.0" encoding="UTF-8"?>
-          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Filled Dark)">
-          +  <g id="btn-wheelie" transform="scale(4)">
-          +    <circle cx="64" cy="64" r="52" fill="#111111"/>
-          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
-          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#FFFFFF" stroke-width="3.4"/>
-          +    <circle cx="88" cy="88" r="2.6" fill="#FFFFFF"/>
-          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#FFFFFF" stroke-width="3.4"/>
-          +    <circle cx="44" cy="66" r="2.2" fill="#FFFFFF"/>
-          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-          +  </g>
-          +</svg>
-          PATCH
-          patch -d src -p0 -l --dry-run < "$RUNNER_TEMP/wheelie-v2.patch"
-          patch -d src -p0 -l < "$RUNNER_TEMP/wheelie-v2.patch"
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Install Android SDK, Platform Tools, API 34 & CMake
-        run: |
-          SDK_ROOT="$HOME/android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-          curl -fL -o /tmp/cmdlinetools.zip "https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip"
-          unzip -q /tmp/cmdlinetools.zip -d /tmp/cmdlinetools-extract
-          mv /tmp/cmdlinetools-extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
-          rm -rf /tmp/cmdlinetools.zip /tmp/cmdlinetools-extract
-
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses > /dev/null
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "cmake;3.31.6"
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Install NDK r28b (28.2.13676358)
-        run: |
-          SDK_ROOT="$HOME/android-sdk"
-          curl -fL -o /tmp/ndk-r28b.zip "https://dl.google.com/android/repository/android-ndk-r28b-linux.zip"
-          unzip -q /tmp/ndk-r28b.zip -d /tmp/ndk-extract
-          mkdir -p "$SDK_ROOT/ndk"
-          rm -rf "$SDK_ROOT/ndk/28.2.13676358"
-          mv /tmp/ndk-extract/android-ndk-r28b "$SDK_ROOT/ndk/28.2.13676358"
-          rm -rf /tmp/ndk-r28b.zip /tmp/ndk-extract
-
-          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
-
-      - name: Build APK
-        working-directory: src
-        run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: mc3dr-apk
-          path: src/**/build/outputs/apk/**/*.apk
+          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" w

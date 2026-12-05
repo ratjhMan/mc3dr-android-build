@@ -17,11 +17,180 @@ jobs:
         run: |
           git clone --recursive https://github.com/mininxd/MC3D-Remix-Android.git src
 
-      - name: Apply wheelie patch v2
+      - name: Write and apply wheelie patch v2
         run: |
-          test -f "$GITHUB_WORKSPACE/fix-tombol-wheelie-v2.patch" || { echo "patch file not found in repo root"; exit 1; }
-          patch -d src -p0 -l --dry-run < "$GITHUB_WORKSPACE/fix-tombol-wheelie-v2.patch"
-          patch -d src -p0 -l < "$GITHUB_WORKSPACE/fix-tombol-wheelie-v2.patch"
+          cat > "$RUNNER_TEMP/wheelie-v2.patch" <<'PATCH'
+          --- native/touch.cpp
+          +++ native/touch.cpp
+          @@ -517,6 +517,7 @@
+               kSteerStick = -13,  // Progressive NFSU2-style analog steering thumbstick
+               kModeSwap = -14,    // NFSU2 top-right button: swap Buttons <-> Analog Stick
+               kEditBtn = -15,     // NFSU2 top-right button: open/close Layout Editor
+          +    kWheelie = -16,     // Bike-only toggle: hold front wheel up until pressed again
+               kAnalogA = 0,
+               kAnalogB = 1,
+               kAnalogX = 2,
+          @@ -558,6 +559,7 @@
+               Trash,
+               CityLeft,
+               CityRight,
+          +    Wheelie,  // bike-only wheelie icon (assets/skins/mc3dr/*/wheelie.svg)
+               Count,
+           };
+           
+          @@ -599,6 +601,7 @@
+               {"trash",           192, 192},
+               {"city-left",       192, 192},
+               {"city-right",      192, 192},
+          +    {"wheelie",         192, 192},
+           };
+           
+           enum Skin : uint32_t { kOutline = 0, kSkins = 1 };
+          @@ -616,6 +619,7 @@
+               MenusAndGarage,
+               SaveDelete,
+               CityMap,
+          +    PlayBike,  // Gameplay while riding a bike (Chopper / Sport Bike)
+           };
+           
+           struct Button {
+          @@ -662,6 +666,7 @@
+               {"delete_save", "Delete Save",     SvgIcon::Trash,          kAnalogY,      game::GameAction::Count,          When::SaveDelete,     1.0f,           false, false},
+               {"city_left",   "Prev City",       SvgIcon::CityLeft,       kAnalogLT,     game::GameAction::Count,          When::CityMap,        1.0f,           false, false},
+               {"city_right",  "Next City",       SvgIcon::CityRight,      kAnalogRT,     game::GameAction::Count,          When::CityMap,        1.0f,           false, false},
+          +    {"wheelie",     "Wheelie",         SvgIcon::Wheelie,       kWheelie,      game::GameAction::Count,          When::PlayBike,       1.0f,           false, false},
+           };
+           
+           constexpr size_t kButtonCount = std::size(kButtons);
+          @@ -691,6 +696,7 @@
+           constexpr size_t kIdxDeleteSave = 23;
+           constexpr size_t kIdxCityLeft = 24;
+           constexpr size_t kIdxCityRight = 25;
+          +constexpr size_t kIdxWheelie = 26;
+           
+           // Screen-percentage placement:
+           //   x, y in [0..1] screen shares
+          @@ -737,6 +743,7 @@
+               L[kIdxDeleteSave]     = {0.7450f, 0.8250f, 0.0920f, false};
+               L[kIdxCityLeft]       = {0.0850f, 0.1450f, 0.0920f, false};
+               L[kIdxCityRight]      = {0.1900f, 0.1450f, 0.0920f, false};
+          +    L[kIdxWheelie]        = {0.0850f, 0.5500f, 0.0920f, false};  // bike only
+               return L;
+           }
+           
+          @@ -1114,7 +1121,7 @@
+           }
+           
+           bool IsGameplayButton(When w) {
+          -    return w == When::Play || w == When::PlayCar || w == When::PlaySteerBtn || w == When::PlayStick ||
+          +    return w == When::Play || w == When::PlayCar || w == When::PlayBike || w == When::PlaySteerBtn || w == When::PlayStick ||
+                    w == When::PlayNos || w == When::PlaySpecial ||
+                    w == When::AlwaysActive;
+           }
+          @@ -1175,6 +1182,9 @@
+                   case When::PlayCar:
+                       return ctx == game::UiContext::Gameplay &&
+                              !game::Telemetry().is_bike.load(std::memory_order_relaxed);
+          +        case When::PlayBike:
+          +            return ctx == game::UiContext::Gameplay &&
+          +                   game::Telemetry().is_bike.load(std::memory_order_relaxed);
+                   case When::PlaySteerBtn:
+                       return ctx == game::UiContext::Gameplay && !analog;
+                   case When::PlayStick:
+          @@ -2858,11 +2868,17 @@
+               const bool is_bike = (ctx == game::UiContext::Gameplay) &&
+                                    game::Telemetry().is_bike.load(std::memory_order_relaxed);
+           
+          +    static bool g_wheelie_on = false;
+          +    static bool g_wheelie_btn_prev = false;
+          +    bool wheelie_btn = false;
+          +    if (!is_bike) g_wheelie_on = false;  // leaving the bike always clears the wheelie lock
+          +
+               for (size_t i = 0; i < kButtonCount; i++) {
+                   if (!g_pressed[i]) continue;
+                   const int p = kButtons[i].press;
+                   if (p == kModeSwap || p == kEditBtn || p == kSteerStick) continue;
+                   used = true;
+          +        if (p == kWheelie) { wheelie_btn = true; continue; }
+                   if (i == kIdxMap) continue;  // Handled by tap (mini-map) vs hold (Xbox Back -> full map)
+                   if (kButtons[i].action == game::GameAction::Gas) gas_held = true;
+                   if (p == kSteerLeft) {
+          @@ -2930,9 +2943,22 @@
+                   pad.ly = int16_t(std::lround(std::clamp(-g_stick_y, -1.0f, 1.0f) * 32767.0f));
+                   used = true;
+               }
+          +    // Wheelie toggle (bike only): tap once to lock a steady wheelie, tap again to release.
+          +    // Level is capped (not full stick) so the bike does not flip over backwards.
+          +    if (wheelie_btn && !g_wheelie_btn_prev && is_bike) g_wheelie_on = !g_wheelie_on;
+          +    g_wheelie_btn_prev = wheelie_btn;
+          +    constexpr float kWheelieLevel = 0.55f;  // 0..1, tune on device
+          +    if (g_wheelie_on && is_bike && std::fabs(g_stick_y) < 0.06f) {
+          +        pad.ly = int16_t(std::lround(-kWheelieLevel * 32767.0f));  // stick down = wheelie (same sign as steer code)
+          +        used = true;
+          +    }
+           
+          -    // Motorcycles ALWAYS combine Weight Transfer when turning left/right (Arrow OR Analog) or wheelie/tucking!
+          -    if (is_bike && (steer != 0 || std::fabs(steer_f) >= 0.03f || (analog && std::fabs(g_stick_y) >= 0.08f))) {
+          +    // Motorcycles: Weight Transfer (B) used to be pressed on EVERY left/right steer, which made bikes
+          +    // wobble/lean unexpectedly while turning. Now it only fires for analog wheelie/tuck, unless
+          +    // kBikeAutoWeightOnSteer is enabled to restore the old behaviour.
+          +    constexpr bool kBikeAutoWeightOnSteer = false;
+          +    const bool steer_wt = kBikeAutoWeightOnSteer && (steer != 0 || std::fabs(steer_f) >= 0.03f);
+          +    if (is_bike && (steer_wt || (analog && std::fabs(g_stick_y) >= 0.08f))) {
+                   ApplyRemappedAction(pad, game::GameAction::WeightTransfer, 0, kAnalogB);
+               }
+           
+          --- /dev/null
+          +++ app/src/main/assets/skins/mc3dr/outline/wheelie.svg
+          @@ -0,0 +1,13 @@
+          +<?xml version="1.0" encoding="UTF-8"?>
+          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Outline)">
+          +  <g id="btn-wheelie" transform="scale(4)">
+          +    <circle cx="64" cy="64" r="52" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
+          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+          +    <circle cx="88" cy="88" r="2.6" fill="#FFFFFF"/>
+          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+          +    <circle cx="44" cy="66" r="2.2" fill="#FFFFFF"/>
+          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          +  </g>
+          +</svg>
+          --- /dev/null
+          +++ app/src/main/assets/skins/mc3dr/filled-white/wheelie.svg
+          @@ -0,0 +1,13 @@
+          +<?xml version="1.0" encoding="UTF-8"?>
+          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Filled White)">
+          +  <g id="btn-wheelie" transform="scale(4)">
+          +    <circle cx="64" cy="64" r="52" fill="#FFFFFF"/>
+          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#000000" stroke-width="3.4" stroke-linecap="round"/>
+          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#000000" stroke-width="3.4"/>
+          +    <circle cx="88" cy="88" r="2.6" fill="#000000"/>
+          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#000000" stroke-width="3.4"/>
+          +    <circle cx="44" cy="66" r="2.2" fill="#000000"/>
+          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#000000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#000000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          +  </g>
+          +</svg>
+          --- /dev/null
+          +++ app/src/main/assets/skins/mc3dr/filled-dark/wheelie.svg
+          @@ -0,0 +1,13 @@
+          +<?xml version="1.0" encoding="UTF-8"?>
+          +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Wheelie (Filled Dark)">
+          +  <g id="btn-wheelie" transform="scale(4)">
+          +    <circle cx="64" cy="64" r="52" fill="#111111"/>
+          +    <line x1="30" y1="100" x2="100" y2="100" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
+          +    <circle cx="88" cy="88" r="12" fill="none" stroke="#FFFFFF" stroke-width="3.4"/>
+          +    <circle cx="88" cy="88" r="2.6" fill="#FFFFFF"/>
+          +    <circle cx="44" cy="66" r="10" fill="none" stroke="#FFFFFF" stroke-width="3.4"/>
+          +    <circle cx="44" cy="66" r="2.2" fill="#FFFFFF"/>
+          +    <path d="M 88 88 L 68 64 L 44 66" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          +    <path d="M 66 64 L 58 50 L 50 46" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          +  </g>
+          +</svg>
+          PATCH
+          patch -d src -p0 -l --dry-run < "$RUNNER_TEMP/wheelie-v2.patch"
+          patch -d src -p0 -l < "$RUNNER_TEMP/wheelie-v2.patch"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

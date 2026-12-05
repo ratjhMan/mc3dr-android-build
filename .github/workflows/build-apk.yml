@@ -1,3 +1,4 @@
+
 name: Build Android APK (NDK r28b)
 
 on:
@@ -19,27 +20,32 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK & Packages
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
-            ndk;28.2.13676358
-            cmake;3.31.6
 
-      - name: Fallback install NDK r28b if not found
+      - name: Install Android SDK 34, Build-Tools & CMake
         run: |
-          if [ ! -d "$ANDROID_HOME/ndk/28.2.13676358" ]; then
-            curl -L -o /tmp/ndk-r28b.zip "https://dl.google.com/android/repository/android-ndk-r28b-linux.zip"
-            unzip -q /tmp/ndk-r28b.zip -d /tmp/ndk-extract
-            mkdir -p "$ANDROID_HOME/ndk"
-            mv /tmp/ndk-extract/android-ndk-r28b "$ANDROID_HOME/ndk/28.2.13676358"
-            rm -rf /tmp/ndk-r28b.zip /tmp/ndk-extract
-          fi
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT"
+          yes | sdkmanager --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmake;3.31.6" || true
+
+      - name: Install NDK r28b (28.2.13676358)
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          curl -fL -o /tmp/ndk-r28b.zip "https://dl.google.com/android/repository/android-ndk-r28b-linux.zip"
+          unzip -q /tmp/ndk-r28b.zip -d /tmp/ndk-extract
+          mkdir -p "$SDK_ROOT/ndk"
+          rm -rf "$SDK_ROOT/ndk/28.2.13676358"
+          mv /tmp/ndk-extract/android-ndk-r28b "$SDK_ROOT/ndk/28.2.13676358"
+          rm -rf /tmp/ndk-r28b.zip /tmp/ndk-extract
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew

@@ -105,7 +105,15 @@ jobs:
                    case When::PlaySteerBtn:
                        return ctx == game::UiContext::Gameplay && !analog;
                    case When::PlayStick:
-          @@ -2858,11 +2869,16 @@
+          @@ -1590,6 +1601,7 @@
+               } else {
+                   f.role = Role::Button;
+                   f.button = hit;
+          +        if (hit == kIdxWheelie) LOGI("[DBG] wheelie: touch hit (is_bike=%d)", int(game::Telemetry().is_bike.load(std::memory_order_relaxed)));
+                   f.from_gas = (hit == kIdxGas);
+                   f.down_ms = now;
+               }
+          @@ -2858,11 +2870,16 @@
                const bool is_bike = (ctx == game::UiContext::Gameplay) &&
                                     game::Telemetry().is_bike.load(std::memory_order_relaxed);
            
@@ -122,13 +130,17 @@ jobs:
                    if (i == kIdxMap) continue;  // Handled by tap (mini-map) vs hold (Xbox Back -> full map)
                    if (kButtons[i].action == game::GameAction::Gas) gas_held = true;
                    if (p == kSteerLeft) {
-          @@ -2930,9 +2946,22 @@
+          @@ -2930,9 +2947,26 @@
                    pad.ly = int16_t(std::lround(std::clamp(-g_stick_y, -1.0f, 1.0f) * 32767.0f));
                    used = true;
                }
           +    // Wheelie toggle (bike only): tap once to lock a steady wheelie, tap again to release.
           +    // Level is capped (not full stick) so the bike does not flip over backwards.
-          +    if (wheelie_btn && !g_wheelie_btn_prev && is_bike) g_wheelie_on = !g_wheelie_on;
+          +    if (wheelie_btn && !g_wheelie_btn_prev) {
+          +        LOGI("[DBG] wheelie: tap edge is_bike=%d ctx=%d", int(is_bike), int(ctx));
+          +        if (is_bike) g_wheelie_on = !g_wheelie_on;
+          +        LOGI("[DBG] wheelie: latch now %d", int(g_wheelie_on));
+          +    }
           +    g_wheelie_btn_prev = wheelie_btn;
           +    constexpr float kWheelieLevel = 0.55f;  // 0..1, tune on device
           +    if (g_wheelie_on && is_bike && std::fabs(g_stick_y) < 0.06f) {
@@ -147,7 +159,7 @@ jobs:
                    ApplyRemappedAction(pad, game::GameAction::WeightTransfer, 0, kAnalogB);
                }
            
-          @@ -3092,7 +3121,9 @@
+          @@ -3092,7 +3126,9 @@
                    const float bh = y1 - y0;
            
                    const bool hidden = g_layout[i].hidden;

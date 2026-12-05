@@ -78,16 +78,24 @@ jobs:
                return L;
            }
            
-          @@ -1114,7 +1121,7 @@
+          @@ -769,6 +776,7 @@
+           std::mutex g_lock;
+           std::vector<Finger> g_fingers;
+           bool g_pressed[kButtonCount] = {};
+          +bool g_wheelie_on = false;  // bike wheelie latch: toggled by each tap of the Wheelie button
+           std::atomic<uint64_t> g_back_until{0};
+           
+           // Smooth 200ms dynamic auto-fade state (under g_lock)
+          @@ -1114,7 +1122,7 @@
            }
            
            bool IsGameplayButton(When w) {
           -    return w == When::Play || w == When::PlayCar || w == When::PlaySteerBtn || w == When::PlayStick ||
           +    return w == When::Play || w == When::PlayCar || w == When::PlayBike || w == When::PlaySteerBtn || w == When::PlayStick ||
-                    w == When::PlayNos || w == When::PlaySpecial ||
-                    w == When::AlwaysActive;
+                       w == When::PlayNos || w == When::PlaySpecial ||
+                       w == When::AlwaysActive;
            }
-          @@ -1175,6 +1182,9 @@
+          @@ -1175,6 +1183,9 @@
                    case When::PlayCar:
                        return ctx == game::UiContext::Gameplay &&
                               !game::Telemetry().is_bike.load(std::memory_order_relaxed);
@@ -97,11 +105,10 @@ jobs:
                    case When::PlaySteerBtn:
                        return ctx == game::UiContext::Gameplay && !analog;
                    case When::PlayStick:
-          @@ -2858,11 +2868,17 @@
+          @@ -2858,11 +2869,16 @@
                const bool is_bike = (ctx == game::UiContext::Gameplay) &&
                                     game::Telemetry().is_bike.load(std::memory_order_relaxed);
            
-          +    static bool g_wheelie_on = false;
           +    static bool g_wheelie_btn_prev = false;
           +    bool wheelie_btn = false;
           +    if (!is_bike) g_wheelie_on = false;  // leaving the bike always clears the wheelie lock
@@ -115,7 +122,7 @@ jobs:
                    if (i == kIdxMap) continue;  // Handled by tap (mini-map) vs hold (Xbox Back -> full map)
                    if (kButtons[i].action == game::GameAction::Gas) gas_held = true;
                    if (p == kSteerLeft) {
-          @@ -2930,9 +2943,22 @@
+          @@ -2930,9 +2946,22 @@
                    pad.ly = int16_t(std::lround(std::clamp(-g_stick_y, -1.0f, 1.0f) * 32767.0f));
                    used = true;
                }
@@ -140,6 +147,17 @@ jobs:
                    ApplyRemappedAction(pad, game::GameAction::WeightTransfer, 0, kAnalogB);
                }
            
+          @@ -3092,7 +3121,9 @@
+                   const float bh = y1 - y0;
+           
+                   const bool hidden = g_layout[i].hidden;
+          -        const bool on = !editing && g_pressed[i];
+          +        // Wheelie lights up like Gas while touched and stays lit while the wheelie latch is on
+          +        const bool wheelie_lit = !editing && kButtons[i].press == kWheelie && g_wheelie_on;
+          +        const bool on = !editing && (g_pressed[i] || wheelie_lit);
+                   const bool stick_active = !editing && i == kIdxSteerStick &&
+                                             (std::fabs(g_stick_raw_x) > 0.01f || std::fabs(g_stick_raw_y) > 0.01f);
+                   const bool pressed_vis = on || stick_active;
           --- /dev/null
           +++ app/src/main/assets/skins/mc3dr/outline/wheelie.svg
           @@ -0,0 +1,13 @@
